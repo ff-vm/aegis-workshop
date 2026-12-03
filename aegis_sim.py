@@ -1496,15 +1496,16 @@ function drawDog(f, P, s, t){
   ctx.save(); ctx.translate(cx,cy); ctx.rotate(-yaw);
   const L = .70*s, Wd = .32*s;
   const lying = st === "lying" || st === "damping" || st === "idle" || st === "estopped";
-  // legs
+  const shaking = pr === "shake_hand" && st !== "estopped";
+  // legs (while shaking, one front leg is lifted, so it isn't drawn on the ground)
   if (!lying){
     ctx.fillStyle = "#3a3a38";
     const gait = (st === "moving") ? Math.sin(t*12)*.05*s : 0;
     const leg = (lx,ly,ph) => { ctx.beginPath(); ctx.ellipse(lx + ph, ly, .07*s, .045*s, 0, 0, 7); ctx.fill(); };
-    leg(L*.32,  Wd*.62,  gait); leg(L*.32, -Wd*.62, -gait); leg(-L*.32, Wd*.62, -gait); leg(-L*.32, -Wd*.62, gait);
+    leg(L*.32,  Wd*.62,  gait); if (!shaking) leg(L*.32, -Wd*.62, -gait); leg(-L*.32, Wd*.62, -gait); leg(-L*.32, -Wd*.62, gait);
   }
-  // shake-hand paw
-  if (pr === "shake_hand"){ const wave = Math.sin(t*6)*.06*s; ctx.fillStyle = css("--info"); ctx.beginPath(); ctx.ellipse(L*.55 + Math.abs(wave), Wd*.5 + wave, .06*s, .04*s, 0, 0, 7); ctx.fill(); }
+  // shake hand: a front leg reaches out to a person's hand and both pump up and down together
+  if (shaking) drawShake(L, Wd, s, t);
   // body
   const body = st === "estopped" ? "#5a2a26" : lying ? "#4a4a47" : "#E9E6DF";
   ctx.fillStyle = body; ctx.strokeStyle = st === "estopped" ? css("--bad") : "rgba(0,0,0,.35)"; ctx.lineWidth = st === "estopped" ? 3 : 1;
@@ -1519,7 +1520,7 @@ function drawDog(f, P, s, t){
     ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx,cy);
     const ex = cx + Math.cos(ang)*k, ey = cy - Math.sin(ang)*k; ctx.lineTo(ex,ey); ctx.stroke(); }
   // preset badge with progress
-  const label = st === "estopped" ? "E-STOP" : pr ? pr.replace(/_/g," ") : "";
+  const label = st === "estopped" ? "E-STOP" : pr === "shake_hand" ? "🤝 shake hand" : pr ? pr.replace(/_/g," ") : "";
   if (label){
     ctx.font = "600 12px " + css("--sans"); const tw = ctx.measureText(label).width + 18;
     const bx = cx - tw/2, by = cy - .55*s - 26;
@@ -1532,6 +1533,34 @@ function drawDog(f, P, s, t){
     }
     ctx.fillStyle = st === "estopped" ? "#140605" : css("--text"); ctx.fillText(label, bx + 9, by + 15);
   }
+}
+// Drawn in the dog's own frame (x = forward), before the body so the shoulder tucks under it.
+function drawShake(L, Wd, s, t){
+  const pump = (Math.sin(t*7) + 1) / 2;                 // 0..1, the "shake"
+  const sx = L*.28, sy = -Wd*.40;                       // shoulder
+  const px = L*.80 + pump*.08*s, py = -Wd*.70 - pump*.05*s;   // paw
+  const hx = px + .13*s, hy = py;                       // person's palm
+  ctx.lineCap = "round";
+  // person's arm coming in from the front, then the open hand facing the dog
+  ctx.strokeStyle = "#C99A72"; ctx.lineWidth = Math.max(5, .09*s);
+  ctx.beginPath(); ctx.moveTo(hx + .05*s, hy); ctx.lineTo(hx + .45*s, hy - .10*s); ctx.stroke();
+  ctx.fillStyle = "#E0B48C"; ctx.beginPath(); ctx.ellipse(hx, hy, .065*s, .075*s, 0, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#E0B48C"; ctx.lineWidth = Math.max(2, .026*s);
+  for (const k of [-1.5,-.5,.5,1.5]){ const fy = hy + k*.03*s; ctx.beginPath(); ctx.moveTo(hx - .04*s, fy); ctx.lineTo(hx - .10*s, fy); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(hx, hy + .06*s); ctx.lineTo(hx - .05*s, hy + .11*s); ctx.stroke();   // thumb
+  // the lifted front leg
+  ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = Math.max(6, .085*s);
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(px, py); ctx.stroke();
+  ctx.strokeStyle = "#E9E6DF"; ctx.lineWidth = Math.max(4, .065*s);
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(px, py); ctx.stroke();
+  // paw with toe beans
+  ctx.fillStyle = css("--info"); ctx.beginPath(); ctx.arc(px, py, Math.max(5, .055*s), 0, 7); ctx.fill();
+  ctx.fillStyle = "#1d3b66";
+  for (const k of [-1,0,1]){ ctx.beginPath(); ctx.arc(px + .035*s, py + k*.025*s, Math.max(1.2, .012*s), 0, 7); ctx.fill(); }
+  // shake lines above and below the paw
+  ctx.strokeStyle = css("--info"); ctx.lineWidth = 2; ctx.globalAlpha = .45 + .4*pump;
+  for (const d of [-1, 1]){ ctx.beginPath(); ctx.arc(px + .05*s, py, .13*s, d*Math.PI/2 - .45, d*Math.PI/2 + .45); ctx.stroke(); }
+  ctx.globalAlpha = 1; ctx.lineCap = "butt";
 }
 function roundRect(x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
 
